@@ -10,14 +10,34 @@ app.use(cors());
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const redis = new Redis(process.env.REDIS_URL ?? "redis://localhost:6379");
 
+redis.on("error", (err) => {
+  console.error("Redis error:", err.message);
+});
+
 app.get("/api/v1/health", async (_req, res) => {
+  const result = { status: "ok", db: "up", redis: "up" };
+
   try {
     await pool.query("SELECT 1");
-    await redis.ping();
-    res.json({ status: "ok", db: "up", redis: "up" });
   } catch (err) {
-    res.status(503).json({ status: "error", message: String(err) });
+    console.error("Database health check failed:", err);
+    result.db = "down";
   }
+
+  try {
+    await redis.ping();
+  } catch (err) {
+    console.error("Redis health check failed:", err);
+    result.redis = "down";
+  }
+
+  if (result.db === "down" || result.redis === "down") {
+    result.status = "error";
+    res.status(503).json(result);
+    return;
+  }
+
+  res.json(result);
 });
 
 const port = Number(process.env.PORT ?? 4000);
