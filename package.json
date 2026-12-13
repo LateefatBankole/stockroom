@@ -4,18 +4,18 @@
   "private": true,
   "description": "StockRoom Phase 1 - Inventory Core for Greenkettle Pharmacy Group",
   "workspaces": [
-    "api",
-    "web"
+    "backend",
+    "frontend"
   ],
   "scripts": {
-    "dev:api": "npm run dev --workspace=api",
-    "dev:web": "npm run dev --workspace=web",
-    "build": "npm run build --workspace=api && npm run build --workspace=web",
-    "typecheck": "npm run typecheck --workspace=api && npm run typecheck --workspace=web",
-    "test": "npm run test --workspace=api && npm run test --workspace=web",
-    "db:generate": "npm run db:generate --workspace=api",
-    "db:migrate": "npm run db:migrate --workspace=api",
-    "db:seed": "npm run db:seed --workspace=api"
+    "dev:api": "npm run dev --workspace=backend",
+    "dev:web": "npm run dev --workspace=frontend",
+    "build": "npm run build --workspace=backend && npm run build --workspace=frontend",
+    "typecheck": "npm run typecheck --workspace=backend && npm run typecheck --workspace=frontend",
+    "test": "npm run test --workspace=backend && npm run test --workspace=frontend",
+    "db:generate": "npm run db:generate --workspace=backend",
+    "db:migrate": "npm run db:migrate --workspace=backend",
+    "db:seed": "npm run db:seed --workspace=backend"
   },
   "engines": {
     "node": ">=20.0.0"

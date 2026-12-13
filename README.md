@@ -21,8 +21,8 @@ Inventory Core for **Greenkettle Pharmacy Group, Nashik** (Satpur Warehouse + 6 
 
 ## Tech Stack
 
-- **API (`api/`):** Node.js 22 + TypeScript + Express + Prisma + PostgreSQL + Socket.io
-- **Web (`web/`):** React 18 + TypeScript + Vite
+- **Backend (`backend/`):** Node.js 22 + TypeScript + Express + Prisma + PostgreSQL + Socket.io
+- **Frontend (`frontend/`):** React 18 + TypeScript + Vite
 - **Infrastructure & CI:** Docker Compose (PostgreSQL 16 + Redis 7), GitHub Actions (`.github/workflows/ci.yml`)
 - **Decision Log:** [`docs/DECISION_LOG.md`](docs/DECISION_LOG.md)
 
@@ -37,9 +37,9 @@ Inventory Core for **Greenkettle Pharmacy Group, Nashik** (Satpur Warehouse + 6 
    npm install
    npm run db:generate
    ```
-3. Configure `api/.env` (copy from `api/.env.example`), push schema & seed demo data:
+3. Configure `backend/.env` (copy from `backend/.env.example`), push schema & seed demo data:
    ```bash
-   npm run db:push --workspace=api
+   npm run db:push --workspace=backend
    npm run db:seed
    ```
 4. Run API and Web UI:
