@@ -9,4 +9,4 @@ coverage/
 *.tsbuildinfo
 .DS_Store
 Thumbs.db
-backend/prisma/*.db
+api/prisma/*.db
