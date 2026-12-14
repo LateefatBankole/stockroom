@@ -1,19 +1,42 @@
-import { useEffect, useState } from "react";
+import { useState } from 'react';
+import { Layout, NavTab } from './components/Layout';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { DashboardPage } from './pages/DashboardPage';
+import { ItemMasterPage } from './pages/ItemMasterPage';
+import { LoginPage } from './pages/LoginPage';
+import { OrganisationPage } from './pages/OrganisationPage';
 
-export default function App() {
-  const [health, setHealth] = useState("checking...");
+function AppContent() {
+  const { user, loading } = useAuth();
+  const [activeTab, setActiveTab] = useState<NavTab>('overview');
 
-  useEffect(() => {
-    fetch("http://localhost:4000/api/v1/health")
-      .then((r) => r.json())
-      .then((d) => setHealth(JSON.stringify(d)))
-      .catch(() => setHealth("API unreachable"));
-  }, []);
+  if (loading) {
+    return (
+      <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>
+        Loading StockRoom...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <LoginPage />;
+  }
 
   return (
-    <main style={{ padding: 24, fontFamily: "sans-serif" }}>
-      <h1>StockRoom</h1>
-      <p>API: {health}</p>
-    </main>
+    <Layout activeTab={activeTab} onTabChange={setActiveTab}>
+      {activeTab === 'overview' && <DashboardPage onNavigate={setActiveTab} />}
+      {activeTab === 'items' && <ItemMasterPage />}
+      {activeTab === 'organisation' && <OrganisationPage />}
+    </Layout>
   );
 }
+
+export function App() {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
+  );
+}
+
+export default App;
