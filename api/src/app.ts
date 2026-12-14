@@ -1,0 +1,35 @@
+import cors from 'cors';
+import express from 'express';
+import helmet from 'helmet';
+import { env } from './config/env';
+import { errorHandler } from './middleware/errorHandler';
+import { authRouter } from './modules/auth/auth.routes';
+import { healthRouter } from './modules/health/health.routes';
+import { organisationRouter } from './modules/organisation/organisation.routes';
+import { productsRouter } from './modules/products/products.routes';
+
+export function createApp() {
+  const app = express();
+
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: env.corsOrigin.split(',').map((o) => o.trim()),
+      credentials: true,
+    }),
+  );
+  app.use(express.json({ limit: '1mb' }));
+
+  app.use('/api/v1/health', healthRouter);
+  app.use('/api/v1/auth', authRouter);
+  app.use('/api/v1/organisation', organisationRouter);
+  app.use('/api/v1/products', productsRouter);
+
+  app.use((_req, res) => {
+    res.status(404).json({ error: 'Not found', code: 'NOT_FOUND' });
+  });
+
+  app.use(errorHandler);
+
+  return app;
+}

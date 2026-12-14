@@ -1,33 +1,67 @@
-# StockRoom
+# StockRoom — Phase 1 (Greenkettle Pharmacy Group)
 
-Inventory system for Greenkettle Pharmacy Group.
+Inventory Core for **Greenkettle Pharmacy Group, Nashik** (Satpur Warehouse + 6 retail pharmacies).
 
-## Requirements
+## Modules Implemented in This Branch (`feat/organisation-item-master`)
 
-Node 22, Docker Desktop, Git
+- **Organisation Module (`Nikkita Anna George`)**
+  - Multi-company tenant isolation (`Company`), returning `404 Not Found` on cross-company access (BRD R3, Annexure A.2, Acceptance #1).
+  - Sites (`WAREHOUSE` / `STORE`, 24-hour night store flag, letterhead fields) and Racks/Bins (`Location`) per site.
+  - Staff accounts with single role (`ADMINISTRATOR`, `WAREHOUSE_MANAGER`, `PHARMACIST`, `STORE_MANAGER`, `STORE_STAFF`, `VIEWER`), 1+ site assignments (`UserSite`), site-scoped write checks (BRD R2), and immediate same-day switch-off via `isActive` + `tokenVersion` revocation (BRD R4).
+  - Soft-deactivation everywhere (`isActive`, never hard-delete — Business Rule 10).
+- **Item Master Module (`Nikkita Anna George`)**
+  - Items (`Product`) with generic name, manufacturer, form, strength, HSN code, item group, and smallest sold unit (`baseUnit` — Business Rule 1).
+  - Pack variants (`ProductVariant`: `Strip of 10`, `Box of 100`, etc.) with `unitsPerPack` conversion, company-unique `sku`, and nullable company-unique `barcode` (BRD R6).
+  - Instant search-as-you-type (`GET /api/v1/products?search=`) across item name, generic name, SKU, and barcode (BRD R7, Annexure A.3).
+  - Pharmacist-only Schedule H classification (`PATCH /api/v1/products/:id/schedule`, BRD Section 6) and soft discontinuation (`isDiscontinued`, BRD R8).
+- **Shared Core Endpoints (Annexure A.3)**
+  - `GET /api/v1/health`
+  - `POST /api/v1/auth/login`
+  - `GET /api/v1/products?search=`
 
-## Setup
+## Tech Stack
 
-1. Start the database and Redis from the repo root:
+- **API (`api/`):** Node.js 22 + TypeScript + Express + Prisma + PostgreSQL + Socket.io
+- **Web (`web/`):** React 18 + TypeScript + Vite
+- **Infrastructure & CI:** Docker Compose (PostgreSQL 16 + Redis 7), GitHub Actions (`.github/workflows/ci.yml`)
+- **Decision Log:** [`docs/DECISION_LOG.md`](docs/DECISION_LOG.md)
 
-        docker compose up -d postgres redis
+## Quick Start (Local)
 
-2. Start the API:
+1. Start PostgreSQL & Redis:
+   ```bash
+   docker compose up -d
+   ```
+2. Install dependencies & generate Prisma Client:
+   ```bash
+   npm install
+   npm run db:generate
+   ```
+3. Configure `api/.env` (copy from `api/.env.example`), push schema & seed demo data:
+   ```bash
+   npm run db:push --workspace=api
+   npm run db:seed
+   ```
+4. Run API and Web UI:
+   ```bash
+   npm run dev:api
+   npm run dev:web
+   ```
+5. Run typecheck, tests & build:
+   ```bash
+   npm run typecheck
+   npm test
+   npm run build
+   ```
 
-        cd api
-        npm install
-        Copy-Item .env.example .env
-        npm run dev
+## Seeded Test Logins (Password: `StockRoom@2026`)
 
-   On Mac or Linux, use `cp .env.example .env` instead of Copy-Item.
-
-3. Start the web app in a new terminal:
-
-        cd web
-        npm install
-        npm run dev
-
-## Check
-
-- API: http://localhost:4000/api/v1/health
-- App: http://localhost:5173
+| Role | Email | Assigned Sites |
+|---|---|---|
+| Administrator | `admin@greenkettle.in` | All 7 Greenkettle sites |
+| Warehouse Manager | `warehouse@greenkettle.in` | `WH-SATPUR` |
+| Pharmacist | `pharmacist@greenkettle.in` | `WH-SATPUR`, `ST-COLLEGE` |
+| Store Manager | `manager.college@greenkettle.in` | `ST-COLLEGE` |
+| Store Staff | `staff.college@greenkettle.in` | `ST-COLLEGE` |
+| Viewer (Accounts) | `accounts@greenkettle.in` | All 7 Greenkettle sites |
+| Second Tenant Admin | `admin@medilife.in` | `ML-MAIN` (MediLife Chemists) |

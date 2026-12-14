@@ -1,5 +1,12 @@
-import { useEffect, useState } from "react";
+import { useState } from 'react';
+import { Layout, NavTab } from './components/Layout';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { DashboardPage } from './pages/DashboardPage';
+import { ItemMasterPage } from './pages/ItemMasterPage';
+import { LoginPage } from './pages/LoginPage';
+import { OrganisationPage } from './pages/OrganisationPage';
 
+<<<<<<< HEAD
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:4000";
 
 export default function App() {
@@ -13,11 +20,39 @@ export default function App() {
       })
       .catch(() => setHealth("API unreachable"));
   }, []);
+=======
+function AppContent() {
+  const { user, loading } = useAuth();
+  const [activeTab, setActiveTab] = useState<NavTab>('overview');
+
+  if (loading) {
+    return (
+      <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>
+        Loading StockRoom...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <LoginPage />;
+  }
+>>>>>>> origin/main
 
   return (
-    <main style={{ padding: 24, fontFamily: "sans-serif" }}>
-      <h1>StockRoom</h1>
-      <p>API: {health}</p>
-    </main>
+    <Layout activeTab={activeTab} onTabChange={setActiveTab}>
+      {activeTab === 'overview' && <DashboardPage onNavigate={setActiveTab} />}
+      {activeTab === 'items' && <ItemMasterPage />}
+      {activeTab === 'organisation' && <OrganisationPage />}
+    </Layout>
   );
 }
+
+export function App() {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
+  );
+}
+
+export default App;

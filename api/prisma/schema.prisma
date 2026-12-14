@@ -1,0 +1,180 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SiteType {
+  WAREHOUSE
+  STORE
+}
+
+enum UserRole {
+  ADMINISTRATOR
+  WAREHOUSE_MANAGER
+  PHARMACIST
+  STORE_MANAGER
+  STORE_STAFF
+  VIEWER
+}
+
+enum ScheduleType {
+  NONE
+  SCHEDULE_H
+  SCHEDULE_H1
+}
+
+model Company {
+  id                    String   @id @default(cuid())
+  code                  String   @unique
+  name                  String
+  address               String?
+  phone                 String?
+  email                 String?
+  gstin                 String?
+  drugLicenseNo         String?
+  logoUrl               String?
+  nearExpiryDaysDefault Int      @default(60)
+  isActive              Boolean  @default(true)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  sites           Site[]
+  locations       Location[]
+  users           User[]
+  userSites       UserSite[]
+  products        Product[]
+  productVariants ProductVariant[]
+}
+
+model Site {
+  id            String   @id @default(cuid())
+  companyId     String
+  code          String
+  name          String
+  type          SiteType
+  address       String?
+  phone         String?
+  gstin         String?
+  drugLicenseNo String?
+  is24Hours     Boolean  @default(false)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  company   Company    @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  locations Location[]
+  userSites UserSite[]
+
+  @@unique([companyId, code])
+  @@index([companyId, isActive])
+}
+
+model Location {
+  id        String   @id @default(cuid())
+  companyId String
+  siteId    String
+  code      String
+  name      String
+  zone      String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  site    Site    @relation(fields: [siteId], references: [id], onDelete: Restrict)
+
+  @@unique([siteId, code])
+  @@index([companyId, siteId, isActive])
+}
+
+model User {
+  id           String   @id @default(cuid())
+  companyId    String
+  email        String   @unique
+  employeeCode String?
+  fullName     String
+  phone        String?
+  passwordHash String
+  role         UserRole
+  isActive     Boolean  @default(true)
+  tokenVersion Int      @default(1)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  company   Company    @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  userSites UserSite[]
+
+  @@unique([companyId, employeeCode])
+  @@index([companyId, isActive])
+  @@index([companyId, role])
+}
+
+model UserSite {
+  id        String   @id @default(cuid())
+  companyId String
+  userId    String
+  siteId    String
+  createdAt DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  site    Site    @relation(fields: [siteId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, siteId])
+  @@index([companyId, userId])
+  @@index([companyId, siteId])
+}
+
+model Product {
+  id             String       @id @default(cuid())
+  companyId      String
+  name           String
+  genericName    String?
+  manufacturer   String?
+  form           String
+  strength       String?
+  hsnCode        String?
+  itemGroup      String?
+  baseUnit       String
+  scheduleType   ScheduleType @default(NONE)
+  isDiscontinued Boolean      @default(false)
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  company  Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  variants ProductVariant[]
+
+  @@index([companyId, name])
+  @@index([companyId, genericName])
+  @@index([companyId, isActive, isDiscontinued])
+  @@index([companyId, scheduleType])
+}
+
+model ProductVariant {
+  id                 String   @id @default(cuid())
+  companyId          String
+  productId          String
+  sku                String
+  barcode            String?
+  packLabel          String
+  unitsPerPack       Int
+  defaultCostPerPack Decimal? @db.Decimal(12, 2)
+  mrpPerPack         Decimal? @db.Decimal(12, 2)
+  isDefaultPack      Boolean  @default(false)
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, sku])
+  @@unique([companyId, barcode])
+  @@index([companyId, productId])
+  @@index([companyId, barcode])
+}
