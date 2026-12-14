@@ -1,7 +1,12 @@
 {
   "name": "@stockroom/api",
   "version": "1.0.0",
+<<<<<<< HEAD
+  "description": "",
+  "main": "dist/index.js",
+=======
   "private": true,
+>>>>>>> origin/main
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
