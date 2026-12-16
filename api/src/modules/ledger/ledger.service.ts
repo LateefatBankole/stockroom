@@ -1,0 +1,142 @@
+import { MovementType } from '@prisma/client';
+import { prisma } from '../../lib/prisma';
+import { BadRequestError, ConflictError, NotFoundError } from '../../lib/errors';
+
+export interface PostMovementInput {
+  companyId: string;
+  actorId: string;
+  siteId: string;
+  batchId: string;
+  type: MovementType;
+  quantity: number; // signed, in the smallest unit (BRD rule 1)
+  reason?: string;
+  referenceType?: string;
+  referenceId?: string;
+  reversesId?: string;
+}
+
+const REASON_REQUIRED: MovementType[] = [MovementType.ADJUSTMENT, MovementType.REVERSAL];
+
+/**
+ * The only way stock changes. Appends one immutable row (R9, R10).
+ * A per-site-and-batch lock makes parallel postings queue up (R13),
+ * and the balance check stops stock going below zero (R11).
+ */
+export async function postMovement(input: PostMovementInput) {
+  if (!Number.isInteger(input.quantity) || input.quantity === 0) {
+    throw new BadRequestError('Quantity must be a non-zero whole number');
+  }
+  if (REASON_REQUIRED.includes(input.type) && !input.reason?.trim()) {
+    throw new BadRequestError('A reason is required for this movement type');
+  }
+
+  return prisma.$transaction(
+    async (tx) => {
+      const site = await tx.site.findFirst({
+        where: { id: input.siteId, companyId: input.companyId, isActive: true },
+        select: { id: true },
+      });
+      if (!site) throw new NotFoundError('Site not found');
+
+      const batch = await tx.batch.findFirst({
+        where: { id: input.batchId, companyId: input.companyId },
+        select: { id: true, productVariantId: true },
+      });
+      if (!batch) throw new NotFoundError('Batch not found');
+
+      if (input.reversesId) {
+        const original = await tx.stockMovement.findFirst({
+          where: {
+            id: input.reversesId,
+            companyId: input.companyId,
+            siteId: input.siteId,
+            batchId: input.batchId,
+          },
+          select: { quantity: true },
+        });
+        if (!original) throw new NotFoundError('Movement to reverse not found');
+        if (input.quantity !== -original.quantity) {
+          throw new BadRequestError('A reversal must exactly cancel the original quantity');
+        }
+      }
+
+      const lockKey = `${input.companyId}:${input.siteId}:${input.batchId}`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
+
+      const sum = await tx.stockMovement.aggregate({
+        where: { companyId: input.companyId, siteId: input.siteId, batchId: input.batchId },
+        _sum: { quantity: true },
+      });
+      const onHand = sum._sum.quantity ?? 0;
+      if (onHand + input.quantity < 0) {
+        throw new ConflictError('Stock cannot go below zero', {
+          available: onHand,
+          requested: input.quantity,
+        });
+      }
+
+      return tx.stockMovement.create({
+        data: {
+          companyId: input.companyId,
+          siteId: input.siteId,
+          productVariantId: batch.productVariantId,
+          batchId: input.batchId,
+          type: input.type,
+          quantity: input.quantity,
+          reason: input.reason?.trim() || null,
+          referenceType: input.referenceType ?? null,
+          referenceId: input.referenceId ?? null,
+          reversesId: input.reversesId ?? null,
+          actorId: input.actorId,
+        },
+      });
+    },
+    { maxWait: 20000, timeout: 20000 },
+  );
+}
+
+/** Stock on hand for one item, by site and batch, earliest expiry first. */
+export async function getStockByProduct(companyId: string, productId: string) {
+  const product = await prisma.product.findFirst({
+    where: { id: productId, companyId },
+    select: { id: true },
+  });
+  if (!product) throw new NotFoundError('Item not found');
+
+  const rows = await prisma.stockMovement.groupBy({
+    by: ['siteId', 'batchId'],
+    where: { companyId, productVariant: { productId } },
+    _sum: { quantity: true },
+  });
+
+  const batches = await prisma.batch.findMany({
+    where: { companyId, id: { in: rows.map((r) => r.batchId) } },
+    select: { id: true, batchNo: true, expiryDate: true, productVariantId: true },
+  });
+  const sites = await prisma.site.findMany({
+    where: { companyId, id: { in: rows.map((r) => r.siteId) } },
+    select: { id: true, code: true, name: true },
+  });
+  const batchById = new Map(batches.map((b) => [b.id, b]));
+  const siteById = new Map(sites.map((s) => [s.id, s]));
+
+  const stock = rows
+    .map((r) => {
+      const b = batchById.get(r.batchId)!;
+      const s = siteById.get(r.siteId)!;
+      return {
+        siteId: s.id,
+        siteCode: s.code,
+        siteName: s.name,
+        batchId: b.id,
+        batchNo: b.batchNo,
+        expiryDate: b.expiryDate,
+        productVariantId: b.productVariantId,
+        onHand: r._sum.quantity ?? 0,
+      };
+    })
+    .sort((a, b) => a.expiryDate.getTime() - b.expiryDate.getTime());
+
+  // In-transit stock is added when Transfers are built (R19).
+  return { productId, stock };
+}
