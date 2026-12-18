@@ -17,6 +17,19 @@ export interface PostMovementInput {
 
 const REASON_REQUIRED: MovementType[] = [MovementType.ADJUSTMENT, MovementType.REVERSAL];
 
+// Direction rules. ADJUSTMENT and REVERSAL may go either way (a reversal must
+// exactly cancel its original, which is checked below).
+const MUST_INCREASE: MovementType[] = [
+  MovementType.OPENING,
+  MovementType.RECEIPT,
+  MovementType.TRANSFER_IN,
+];
+const MUST_REDUCE: MovementType[] = [
+  MovementType.ISSUE,
+  MovementType.TRANSFER_OUT,
+  MovementType.RETURN, // a confirmed return to a supplier reduces stock (R37)
+];
+
 /**
  * The only way stock changes. Appends one immutable row (R9, R10).
  * A per-site-and-batch lock makes parallel postings queue up (R13),
@@ -25,6 +38,12 @@ const REASON_REQUIRED: MovementType[] = [MovementType.ADJUSTMENT, MovementType.R
 export async function postMovement(input: PostMovementInput) {
   if (!Number.isInteger(input.quantity) || input.quantity === 0) {
     throw new BadRequestError('Quantity must be a non-zero whole number');
+  }
+  if (MUST_INCREASE.includes(input.type) && input.quantity < 0) {
+    throw new BadRequestError(`${input.type} must increase stock (use a positive quantity)`);
+  }
+  if (MUST_REDUCE.includes(input.type) && input.quantity > 0) {
+    throw new BadRequestError(`${input.type} must reduce stock (use a negative quantity)`);
   }
   if (REASON_REQUIRED.includes(input.type) && !input.reason?.trim()) {
     throw new BadRequestError('A reason is required for this movement type');
