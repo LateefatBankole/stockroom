@@ -11,7 +11,7 @@ services:
     plan: free
     rootDir: api
     buildCommand: npm install --include=dev && npx prisma generate && npm run build
-    startCommand: npx prisma db push --skip-generate && npm run start
+    startCommand: npx prisma db push --skip-generate && npx prisma db execute --file prisma/sql/ledger-immutable.sql --schema prisma/schema.prisma && npm run start
     healthCheckPath: /api/v1/health
     envVars:
       - key: NODE_ENV
