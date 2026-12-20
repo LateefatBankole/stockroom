@@ -238,19 +238,23 @@ describe('receiving module', () => {
     const po = await createPurchaseOrder(whActor, {
       supplierId: supplier.id,
       siteId: 'site_wh',
-      lines: [{ productVariantId: 'var_1', orderedQty: 50 }],
+      lines: [{ productVariantId: 'var_1', orderedQty: 5 }],
     });
     const lineId = po.lines[0].id;
 
-    await receiveAgainstPurchaseOrder(whActor, {
+    const part = await receiveAgainstPurchaseOrder(whActor, {
       purchaseOrderId: po.id,
-      lines: [{ purchaseOrderLineId: lineId, quantityReceived: 30, batchNo: 'B100', expiryDate: '2027-06' }],
+      lines: [{ purchaseOrderLineId: lineId, quantityReceived: 3, batchNo: 'B100', expiryDate: '2027-06' }],
     });
+    expect(part.poLines[0]).toMatchObject({ orderedQty: 5, receivedQty: 3, openQty: 2 });
+
+    const updatedPo = await getPurchaseOrder('c1', po.id);
+    expect(updatedPo.lines[0].openQty).toBe(2);
 
     await expect(
       receiveAgainstPurchaseOrder(whActor, {
         purchaseOrderId: po.id,
-        lines: [{ purchaseOrderLineId: lineId, quantityReceived: 25, batchNo: 'B101', expiryDate: '2027-06' }],
+        lines: [{ purchaseOrderLineId: lineId, quantityReceived: 3, batchNo: 'B101', expiryDate: '2027-06' }],
       }),
     ).rejects.toThrow('Cannot receive more than ordered quantity');
   });

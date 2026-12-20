@@ -148,11 +148,15 @@ export async function createPurchaseOrder(
 }
 
 export async function listPurchaseOrders(companyId: string) {
-  return prisma.purchaseOrder.findMany({
+  const pos = await prisma.purchaseOrder.findMany({
     where: { companyId },
     include: { supplier: true, site: true, lines: true },
     orderBy: { createdAt: 'desc' },
   });
+  return pos.map((po) => ({
+    ...po,
+    lines: po.lines.map((l) => ({ ...l, openQty: l.orderedQty - l.receivedQty })),
+  }));
 }
 
 export async function getPurchaseOrder(companyId: string, id: string) {
@@ -166,7 +170,10 @@ export async function getPurchaseOrder(companyId: string, id: string) {
     },
   });
   if (!po) throw new NotFoundError('Purchase order not found');
-  return po;
+  return {
+    ...po,
+    lines: po.lines.map((l) => ({ ...l, openQty: l.orderedQty - l.receivedQty })),
+  };
 }
 
 /**
@@ -321,6 +328,12 @@ export async function receiveAgainstPurchaseOrder(
         ...receipt,
         purchaseOrderStatus: nextStatus,
         lines: createdLines,
+        poLines: [...lineById.values()].map((l) => ({
+          id: l.id,
+          orderedQty: l.orderedQty,
+          receivedQty: l.receivedQty,
+          openQty: l.orderedQty - l.receivedQty,
+        })),
       };
     },
     { maxWait: 20000, timeout: 20000 },
