@@ -1,4 +1,4 @@
-import { MovementType } from '@prisma/client';
+import { MovementType, Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { BadRequestError, ConflictError, NotFoundError } from '../../lib/errors';
 
@@ -16,6 +16,9 @@ export interface PostMovementInput {
 }
 
 const REASON_REQUIRED: MovementType[] = [MovementType.ADJUSTMENT, MovementType.REVERSAL];
+
+// A recalled or blocked batch cannot leave a site. Receiving, returning and adjusting stay allowed.
+const STOPPED_WHEN_BLOCKED: MovementType[] = [MovementType.ISSUE, MovementType.TRANSFER_OUT];
 
 // Direction rules. ADJUSTMENT and REVERSAL may go either way (a reversal must
 // exactly cancel its original, which is checked below).
@@ -35,7 +38,10 @@ const MUST_REDUCE: MovementType[] = [
  * A per-site-and-batch lock makes parallel postings queue up (R13),
  * and the balance check stops stock going below zero (R11).
  */
-export async function postMovement(input: PostMovementInput) {
+export async function postMovement(
+  input: PostMovementInput,
+  existingTx?: Prisma.TransactionClient,
+) {
   if (!Number.isInteger(input.quantity) || input.quantity === 0) {
     throw new BadRequestError('Quantity must be a non-zero whole number');
   }
@@ -49,8 +55,7 @@ export async function postMovement(input: PostMovementInput) {
     throw new BadRequestError('A reason is required for this movement type');
   }
 
-  return prisma.$transaction(
-    async (tx) => {
+  const run = async (tx: Prisma.TransactionClient) => {
       const site = await tx.site.findFirst({
         where: { id: input.siteId, companyId: input.companyId, isActive: true },
         select: { id: true },
@@ -59,9 +64,12 @@ export async function postMovement(input: PostMovementInput) {
 
       const batch = await tx.batch.findFirst({
         where: { id: input.batchId, companyId: input.companyId },
-        select: { id: true, productVariantId: true },
+        select: { id: true, productVariantId: true, blockedAt: true },
       });
       if (!batch) throw new NotFoundError('Batch not found');
+      if (batch.blockedAt && STOPPED_WHEN_BLOCKED.includes(input.type)) {
+        throw new ConflictError('This batch is recalled or blocked', { batchId: input.batchId });
+      }
 
       if (input.reversesId) {
         const original = await tx.stockMovement.findFirst({
@@ -109,9 +117,10 @@ export async function postMovement(input: PostMovementInput) {
           actorId: input.actorId,
         },
       });
-    },
-    { maxWait: 20000, timeout: 20000 },
-  );
+  };
+
+  // Inside a caller's transaction (transfers), or in one of its own.
+  return existingTx ? run(existingTx) : prisma.$transaction(run, { maxWait: 20000, timeout: 20000 });
 }
 
 /** Stock on hand for one item, by site and batch, earliest expiry first. */

@@ -6,6 +6,7 @@ import { errorHandler } from './middleware/errorHandler';
 import { authRouter } from './modules/auth/auth.routes';
 import { healthRouter } from './modules/health/health.routes';
 import { stockRouter } from './modules/ledger/ledger.routes';
+import { transfersRouter } from './modules/transfers/transfers.routes';
 import { organisationRouter } from './modules/organisation/organisation.routes';
 import { productsRouter } from './modules/products/products.routes';
 
@@ -26,6 +27,7 @@ export function createApp() {
   app.use('/api/v1/organisation', organisationRouter);
   app.use('/api/v1/products', productsRouter);
   app.use('/api/v1/stock', stockRouter);
+  app.use('/api/v1/transfers', transfersRouter);
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'Not found', code: 'NOT_FOUND' });
