@@ -122,11 +122,13 @@ export async function getStockByProduct(companyId: string, productId: string) {
   });
   if (!product) throw new NotFoundError('Item not found');
 
-  const rows = await prisma.stockMovement.groupBy({
+  const allRows = await prisma.stockMovement.groupBy({
     by: ['siteId', 'batchId'],
     where: { companyId, productVariant: { productId } },
     _sum: { quantity: true },
   });
+  // A batch that has been fully issued is not on the shelf, so leave it out.
+  const rows = allRows.filter((r) => (r._sum.quantity ?? 0) > 0);
 
   const batches = await prisma.batch.findMany({
     where: { companyId, id: { in: rows.map((r) => r.batchId) } },

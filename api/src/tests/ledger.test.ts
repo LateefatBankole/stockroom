@@ -131,6 +131,13 @@ describe('stock movement ledger', () => {
     expect(mock.movements).toHaveLength(3);
   });
 
+  it('leaves out batches that have been fully issued', async () => {
+    await postMovement({ ...base, type: MovementType.OPENING, quantity: 10 });
+    await postMovement({ ...base, type: MovementType.ISSUE, quantity: -10 });
+    const result = await getStockByProduct('c1', 'p1');
+    expect(result.stock).toHaveLength(0);
+  });
+
   it('does not show another company its item', async () => {
     await expect(getStockByProduct('c2', 'p1')).rejects.toThrow('Item not found');
   });

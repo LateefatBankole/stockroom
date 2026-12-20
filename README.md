@@ -65,3 +65,15 @@ Inventory Core for **Greenkettle Pharmacy Group, Nashik** (Satpur Warehouse + 6 
 | Store Staff | `staff.college@greenkettle.in` | `ST-COLLEGE` |
 | Viewer (Accounts) | `accounts@greenkettle.in` | All 7 Greenkettle sites |
 | Second Tenant Admin | `admin@medilife.in` | `ML-MAIN` (MediLife Chemists) |
+
+## Database setup (required)
+
+The ledger's append-only rule lives in api/prisma/sql/ledger-immutable.sql, which Prisma does not manage. After any fresh setup, run from the api folder:
+
+    npm run db:setup
+
+This pushes the schema and applies the rule. Without it, UPDATE and DELETE on StockMovement are allowed. To apply only the rule, run npm run db:ledger-rules. The SQL is safe to run repeatedly.
+
+Render start command:
+
+    npx prisma db push --skip-generate && npx prisma db execute --file prisma/sql/ledger-immutable.sql --schema prisma/schema.prisma && npm run start
