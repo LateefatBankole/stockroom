@@ -14,6 +14,7 @@ import {
   receiptsRouter,
   suppliersRouter,
 } from './modules/receiving/receiving.routes';
+import { recallsRouter } from './modules/recall/recall.routes';
 
 export function createApp() {
   const app = express();
@@ -36,6 +37,7 @@ export function createApp() {
   app.use('/api/v1/purchase-orders', purchaseOrdersRouter);
   app.use('/api/v1/receipts', receiptsRouter);
   app.use('/api/v1/transfers', transfersRouter);
+  app.use('/api/v1/recalls', recallsRouter);
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'Not found', code: 'NOT_FOUND' });
