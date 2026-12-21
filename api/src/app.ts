@@ -9,6 +9,11 @@ import { stockRouter } from './modules/ledger/ledger.routes';
 import { transfersRouter } from './modules/transfers/transfers.routes';
 import { organisationRouter } from './modules/organisation/organisation.routes';
 import { productsRouter } from './modules/products/products.routes';
+import {
+  purchaseOrdersRouter,
+  receiptsRouter,
+  suppliersRouter,
+} from './modules/receiving/receiving.routes';
 
 export function createApp() {
   const app = express();
@@ -27,6 +32,9 @@ export function createApp() {
   app.use('/api/v1/organisation', organisationRouter);
   app.use('/api/v1/products', productsRouter);
   app.use('/api/v1/stock', stockRouter);
+  app.use('/api/v1/suppliers', suppliersRouter);
+  app.use('/api/v1/purchase-orders', purchaseOrdersRouter);
+  app.use('/api/v1/receipts', receiptsRouter);
   app.use('/api/v1/transfers', transfersRouter);
 
   app.use((_req, res) => {
