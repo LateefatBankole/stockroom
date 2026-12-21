@@ -264,7 +264,7 @@ export async function getInTransit(companyId: string, productId: string) {
     },
     include: {
       transfer: { select: { id: true, transferNo: true, fromSiteId: true, toSiteId: true, dispatchedAt: true } },
-      batch: { select: { batchNo: true, expiryDate: true } },
+      batch: { select: { batchNo: true, expiryDate: true, blockedAt: true, blockReason: true } },
     },
     orderBy: { batch: { expiryDate: 'asc' } },
   });
@@ -276,6 +276,8 @@ export async function getInTransit(companyId: string, productId: string) {
     dispatchedAt: l.transfer.dispatchedAt,
     batchId: l.batchId,
     batchNo: l.batch.batchNo,
+    recalled: Boolean(l.batch.blockedAt),
+    blockReason: l.batch.blockReason ?? null,
     expiryDate: l.batch.expiryDate,
     productVariantId: l.productVariantId,
     quantity: l.qtySent,
