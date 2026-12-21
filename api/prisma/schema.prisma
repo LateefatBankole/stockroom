@@ -28,8 +28,10 @@ enum ScheduleType {
 }
 
 model Company {
-  id                    String   @id @default(cuid())
-  code                  String   @unique
+  transfers             Transfer[]
+  transferLines         TransferLine[]
+  id                    String         @id @default(cuid())
+  code                  String         @unique
   name                  String
   address               String?
   phone                 String?
@@ -37,10 +39,10 @@ model Company {
   gstin                 String?
   drugLicenseNo         String?
   logoUrl               String?
-  nearExpiryDaysDefault Int      @default(60)
-  isActive              Boolean  @default(true)
-  createdAt             DateTime @default(now())
-  updatedAt             DateTime @updatedAt
+  nearExpiryDaysDefault Int            @default(60)
+  isActive              Boolean        @default(true)
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
 
   sites           Site[]
   locations       Location[]
@@ -58,7 +60,9 @@ model Company {
 }
 
 model Site {
-  id            String   @id @default(cuid())
+  transfersFrom Transfer[] @relation("TransferFrom")
+  transfersTo   Transfer[] @relation("TransferTo")
+  id            String     @id @default(cuid())
   companyId     String
   code          String
   name          String
@@ -67,10 +71,10 @@ model Site {
   phone         String?
   gstin         String?
   drugLicenseNo String?
-  is24Hours     Boolean  @default(false)
-  isActive      Boolean  @default(true)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  is24Hours     Boolean    @default(false)
+  isActive      Boolean    @default(true)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
 
   company        Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
   locations      Location[]
@@ -102,18 +106,20 @@ model Location {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  companyId    String
-  email        String   @unique
-  employeeCode String?
-  fullName     String
-  phone        String?
-  passwordHash String
-  role         UserRole
-  isActive     Boolean  @default(true)
-  tokenVersion Int      @default(1)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  transfersDispatched Transfer[] @relation("TransferDispatchedBy")
+  transfersReceived   Transfer[] @relation("TransferReceivedBy")
+  id                  String     @id @default(cuid())
+  companyId           String
+  email               String     @unique
+  employeeCode        String?
+  fullName            String
+  phone               String?
+  passwordHash        String
+  role                UserRole
+  isActive            Boolean    @default(true)
+  tokenVersion        Int        @default(1)
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
 
   company        Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
   userSites             UserSite[]
@@ -169,19 +175,20 @@ model Product {
 }
 
 model ProductVariant {
-  id                 String   @id @default(cuid())
+  transferLines      TransferLine[]
+  id                 String         @id @default(cuid())
   companyId          String
   productId          String
   sku                String
   barcode            String?
   packLabel          String
   unitsPerPack       Int
-  defaultCostPerPack Decimal? @db.Decimal(12, 2)
-  mrpPerPack         Decimal? @db.Decimal(12, 2)
-  isDefaultPack      Boolean  @default(false)
-  isActive           Boolean  @default(true)
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  defaultCostPerPack Decimal?       @db.Decimal(12, 2)
+  mrpPerPack         Decimal?       @db.Decimal(12, 2)
+  isDefaultPack      Boolean        @default(false)
+  isActive           Boolean        @default(true)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
 
   company        Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
   product        Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
@@ -208,14 +215,17 @@ enum MovementType {
 }
 
 model Batch {
-  id               String   @id @default(cuid())
+  blockedAt        DateTime?
+  blockReason      String?
+  transferLines    TransferLine[]
+  id               String         @id @default(cuid())
   companyId        String
   productVariantId String
   batchNo          String
-  expiryDate       DateTime @db.Date
-  costPerPack      Decimal? @db.Decimal(12, 2)
-  receivedAt       DateTime @default(now())
-  createdAt        DateTime @default(now())
+  expiryDate       DateTime       @db.Date
+  costPerPack      Decimal?       @db.Decimal(12, 2)
+  receivedAt       DateTime       @default(now())
+  createdAt        DateTime       @default(now())
 
   company        Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
   productVariant ProductVariant  @relation(fields: [productVariantId], references: [id], onDelete: Restrict)
@@ -369,5 +379,61 @@ model ReceiptLine {
 
   @@index([companyId, receiptId])
   @@index([companyId, purchaseOrderLineId])
+  @@index([companyId, batchId])
+}
+
+enum TransferStatus {
+  DRAFT
+  DISPATCHED
+  RECEIVED
+}
+
+model Transfer {
+  id             String         @id @default(cuid())
+  companyId      String
+  transferNo     String
+  fromSiteId     String
+  toSiteId       String
+  status         TransferStatus @default(DRAFT)
+  vehicleNo      String?
+  driverName     String?
+  dispatchedById String?
+  dispatchedAt   DateTime?
+  receivedById   String?
+  receivedAt     DateTime?
+  managerNote    String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  company      Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  fromSite     Site           @relation("TransferFrom", fields: [fromSiteId], references: [id], onDelete: Restrict)
+  toSite       Site           @relation("TransferTo", fields: [toSiteId], references: [id], onDelete: Restrict)
+  dispatchedBy User?          @relation("TransferDispatchedBy", fields: [dispatchedById], references: [id], onDelete: Restrict)
+  receivedBy   User?          @relation("TransferReceivedBy", fields: [receivedById], references: [id], onDelete: Restrict)
+  lines        TransferLine[]
+
+  @@unique([companyId, transferNo])
+  @@index([companyId, status])
+  @@index([companyId, fromSiteId])
+  @@index([companyId, toSiteId])
+}
+
+model TransferLine {
+  id               String   @id @default(cuid())
+  companyId        String
+  transferId       String
+  productVariantId String
+  batchId          String
+  qtySent          Int
+  qtyReceived      Int?
+  shortfallReason  String?
+  createdAt        DateTime @default(now())
+
+  company        Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  transfer       Transfer       @relation(fields: [transferId], references: [id], onDelete: Restrict)
+  productVariant ProductVariant @relation(fields: [productVariantId], references: [id], onDelete: Restrict)
+  batch          Batch          @relation(fields: [batchId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, transferId])
   @@index([companyId, batchId])
 }

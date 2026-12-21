@@ -11,7 +11,9 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:push": "prisma db push",
-    "db:seed": "tsx prisma/seed.ts"
+    "db:seed": "tsx prisma/seed.ts",
+    "db:ledger-rules": "prisma db execute --file prisma/sql/ledger-immutable.sql --schema prisma/schema.prisma",
+    "db:setup": "prisma db push && npm run db:ledger-rules"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",
