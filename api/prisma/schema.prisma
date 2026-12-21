@@ -57,6 +57,8 @@ model Company {
   purchaseOrderLines PurchaseOrderLine[]
   receipts           Receipt[]
   receiptLines       ReceiptLine[]
+  recalls            Recall[]
+  recallDispositions RecallDisposition[]
 }
 
 model Site {
@@ -80,8 +82,9 @@ model Site {
   locations      Location[]
   userSites      UserSite[]
   stockMovements StockMovement[]
-  purchaseOrders PurchaseOrder[]
-  receipts       Receipt[]
+  purchaseOrders     PurchaseOrder[]
+  receipts           Receipt[]
+  recallDispositions RecallDisposition[]
 
   @@unique([companyId, code])
   @@index([companyId, isActive])
@@ -124,8 +127,11 @@ model User {
   company        Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
   userSites             UserSite[]
   stockMovements        StockMovement[]
-  purchaseOrdersCreated PurchaseOrder[] @relation("PurchaseOrderCreatedBy")
-  receiptsCreated       Receipt[]       @relation("ReceiptReceivedBy")
+  purchaseOrdersCreated PurchaseOrder[]     @relation("PurchaseOrderCreatedBy")
+  receiptsCreated       Receipt[]           @relation("ReceiptReceivedBy")
+  recallsCreated        Recall[]            @relation("RecallCreatedBy")
+  recallsLifted         Recall[]            @relation("RecallLiftedBy")
+  recallDispositions    RecallDisposition[] @relation("RecallDispositionPerformedBy")
 
   @@unique([companyId, employeeCode])
   @@index([companyId, isActive])
@@ -167,6 +173,7 @@ model Product {
 
   company  Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
   variants ProductVariant[]
+  recalls  Recall[]
 
   @@index([companyId, name])
   @@index([companyId, genericName])
@@ -227,10 +234,11 @@ model Batch {
   receivedAt       DateTime       @default(now())
   createdAt        DateTime       @default(now())
 
-  company        Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  productVariant ProductVariant  @relation(fields: [productVariantId], references: [id], onDelete: Restrict)
-  movements      StockMovement[]
-  receiptLines   ReceiptLine[]
+  company            Company             @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  productVariant     ProductVariant      @relation(fields: [productVariantId], references: [id], onDelete: Restrict)
+  movements          StockMovement[]
+  receiptLines       ReceiptLine[]
+  recallDispositions RecallDisposition[]
 
   @@unique([companyId, productVariantId, batchNo])
   @@index([companyId, productVariantId, expiryDate])
@@ -285,8 +293,9 @@ model Supplier {
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 
-  company        Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  purchaseOrders PurchaseOrder[]
+  company            Company             @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  purchaseOrders     PurchaseOrder[]
+  recallDispositions RecallDisposition[]
 
   @@unique([companyId, code])
   @@index([companyId, isActive])
@@ -435,5 +444,67 @@ model TransferLine {
   batch          Batch          @relation(fields: [batchId], references: [id], onDelete: Restrict)
 
   @@index([companyId, transferId])
+  @@index([companyId, batchId])
+}
+
+enum RecallStatus {
+  ACTIVE
+  LIFTED
+}
+
+enum RecallActionType {
+  RETURN_TO_SUPPLIER
+  WRITE_OFF
+}
+
+model Recall {
+  id          String       @id @default(cuid())
+  companyId   String
+  recallNo    String
+  productId   String
+  batchNo     String
+  status      RecallStatus @default(ACTIVE)
+  reason      String
+  notes       String?
+  createdById String
+  createdAt   DateTime     @default(now())
+  liftedAt    DateTime?
+  liftedById  String?
+  liftReason  String?
+
+  company      Company             @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  product      Product             @relation(fields: [productId], references: [id], onDelete: Restrict)
+  createdBy    User                @relation("RecallCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  liftedBy     User?               @relation("RecallLiftedBy", fields: [liftedById], references: [id], onDelete: Restrict)
+  dispositions RecallDisposition[]
+
+  @@unique([companyId, recallNo])
+  @@index([companyId, productId, batchNo, status])
+  @@index([companyId, status])
+}
+
+model RecallDisposition {
+  id            String           @id @default(cuid())
+  companyId     String
+  recallId      String
+  siteId        String
+  batchId       String
+  action        RecallActionType
+  quantity      Int
+  supplierId    String?
+  referenceNo   String?
+  reason        String
+  performedById String
+  createdAt     DateTime         @default(now())
+
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  recall      Recall    @relation(fields: [recallId], references: [id], onDelete: Restrict)
+  site        Site      @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  batch       Batch     @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  supplier    Supplier? @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  performedBy User      @relation("RecallDispositionPerformedBy", fields: [performedById], references: [id], onDelete: Restrict)
+
+  @@index([companyId, recallId])
+  @@index([companyId, siteId])
   @@index([companyId, batchId])
 }
