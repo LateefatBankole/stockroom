@@ -1,6 +1,7 @@
 import { MovementType, PurchaseOrderStatus, UserRole } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../lib/errors';
+import { postMovement } from '../ledger/ledger.service';
 
 export interface ReceivingActor {
   id: string;
@@ -177,9 +178,11 @@ export async function getPurchaseOrder(companyId: string, id: string) {
 }
 
 /**
- * Receive stock against a Purchase Order (BRD R15, R16, R17, Acceptance #5).
+ * Receive stock against a Purchase Order (BRD R15, R16, R17, R29, Rule 1, Acceptance #5).
+ * PO/Receipt quantities (orderedQty, receivedQty, openQty, quantityReceived) are in packs;
+ * ledger RECEIPT movements are posted in base units (quantityReceived * unitsPerPack).
  * Supports partial deliveries across multiple receipts, enforces no over-receipt,
- * requires batchNo + expiryDate on every line, and posts RECEIPT movements to the ledger.
+ * requires non-expired batchNo + expiryDate on every line, and posts RECEIPT movements via postMovement.
  */
 export async function receiveAgainstPurchaseOrder(
   actor: ReceivingActor,
@@ -196,16 +199,36 @@ export async function receiveAgainstPurchaseOrder(
     }>;
   },
 ) {
-  const parsedLines = input.lines.map((line) => ({
-    ...line,
-    parsedExpiry: parseExpiryDate(line.expiryDate),
-  }));
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+
+  const parsedLines = input.lines.map((line) => {
+    const parsedExpiry = parseExpiryDate(line.expiryDate);
+    if (parsedExpiry < today) {
+      throw new BadRequestError(
+        `Cannot receive already-expired batch '${line.batchNo}' (expiry ${parsedExpiry.toISOString().slice(0, 10)})`,
+      );
+    }
+    return {
+      ...line,
+      parsedExpiry,
+    };
+  });
 
   return prisma.$transaction(
     async (tx) => {
+      // Acquire the PO advisory lock before reading the PO so parallel receipts cannot race past orderedQty.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`po:${actor.companyId}:${input.purchaseOrderId}`}))`;
+
       const po = await tx.purchaseOrder.findFirst({
         where: { id: input.purchaseOrderId, companyId: actor.companyId },
-        include: { lines: true },
+        include: {
+          lines: {
+            include: {
+              productVariant: { select: { unitsPerPack: true } },
+            },
+          },
+        },
       });
       if (!po) throw new NotFoundError('Purchase order not found');
 
@@ -217,9 +240,6 @@ export async function receiveAgainstPurchaseOrder(
       if (po.status === PurchaseOrderStatus.RECEIVED) {
         throw new BadRequestError('Purchase order is already fully received');
       }
-
-      // Lock the PO inside the transaction so parallel receipts cannot race past orderedQty.
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`po:${po.companyId}:${po.id}`}))`;
 
       const lineById = new Map(po.lines.map((l) => [l.id, { ...l }]));
 
@@ -262,7 +282,15 @@ export async function receiveAgainstPurchaseOrder(
             batchNo: line.batchNo,
           },
         });
-        if (!batch) {
+        if (batch) {
+          const existingExpiry = batch.expiryDate.toISOString().slice(0, 10);
+          const incomingExpiry = line.parsedExpiry.toISOString().slice(0, 10);
+          if (existingExpiry !== incomingExpiry) {
+            throw new ConflictError(
+              `Batch '${line.batchNo}' already exists with expiry ${existingExpiry} (received ${incomingExpiry})`,
+            );
+          }
+        } else {
           batch = await tx.batch.create({
             data: {
               companyId: actor.companyId,
@@ -292,26 +320,22 @@ export async function receiveAgainstPurchaseOrder(
           data: { receivedQty: poLine.receivedQty },
         });
 
-        // Advisory lock on site + batch to stay consistent with ledger.service.ts (R13)
-        const lockKey = `${actor.companyId}:${po.siteId}:${batch.id}`;
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
-
-        await tx.stockMovement.create({
-          data: {
+        await postMovement(
+          {
             companyId: actor.companyId,
+            actorId: actor.id,
             siteId: po.siteId,
-            productVariantId: poLine.productVariantId,
             batchId: batch.id,
             type: MovementType.RECEIPT,
-            quantity: line.quantityReceived,
+            quantity: line.quantityReceived * poLine.productVariant.unitsPerPack,
             reason: input.supplierInvoiceNo
               ? `Receipt ${receiptNo} (Invoice ${input.supplierInvoiceNo})`
               : `Receipt ${receiptNo}`,
             referenceType: 'RECEIPT',
             referenceId: receipt.id,
-            actorId: actor.id,
           },
-        });
+          tx,
+        );
       }
 
       const allFullyReceived = [...lineById.values()].every((l) => l.receivedQty === l.orderedQty);
