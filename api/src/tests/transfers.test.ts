@@ -285,3 +285,29 @@ describe('recalled or blocked batches', () => {
     expect(row.quantity).toBe(1);
   });
 });
+
+describe('recall while stock is on the van', () => {
+  it('flags van stock as recalled, still receives it at the shop, and keeps it blocked there', async () => {
+    const t = await dispatchTransfer(wm, send(70));
+
+    // A recall is raised while the stock is on the van
+    h.s.batches.find((b: any) => b.id === 'b2').blockedAt = new Date();
+
+    const transit = await getInTransit('c1', 'p1');
+    expect(transit.find((r: any) => r.batchId === 'b2')?.recalled).toBe(true);
+    expect(transit.find((r: any) => r.batchId === 'b1')?.recalled).toBe(false);
+
+    // The shop still receives it, so the numbers stay true
+    const done = await receiveTransfer(sm, t.id, {});
+    expect(done.status).toBe('RECEIVED');
+    const arrived = h.s.movements.find(
+      (m: any) => m.type === 'TRANSFER_IN' && m.batchId === 'b2' && m.siteId === 's1',
+    );
+    expect(arrived.quantity).toBe(60);
+
+    // But nobody can sell it or send it on
+    const base = { companyId: 'c1', actorId: 'u2', siteId: 's1', batchId: 'b2' };
+    await expect(postMovement({ ...base, type: 'ISSUE' as any, quantity: -1 })).rejects.toThrow(/recalled or blocked/);
+    await expect(postMovement({ ...base, type: 'TRANSFER_OUT' as any, quantity: -1 })).rejects.toThrow(/recalled or blocked/);
+  });
+});
