@@ -28,6 +28,8 @@ enum ScheduleType {
 }
 
 model Company {
+  counts                Count[]
+  countLines            CountLine[]
   transfers             Transfer[]
   transferLines         TransferLine[]
   id                    String         @id @default(cuid())
@@ -44,12 +46,12 @@ model Company {
   createdAt             DateTime       @default(now())
   updatedAt             DateTime       @updatedAt
 
-  sites           Site[]
-  locations       Location[]
-  users           User[]
-  userSites       UserSite[]
-  products        Product[]
-  productVariants ProductVariant[]
+  sites              Site[]
+  locations          Location[]
+  users              User[]
+  userSites          UserSite[]
+  products           Product[]
+  productVariants    ProductVariant[]
   batches            Batch[]
   stockMovements     StockMovement[]
   suppliers          Supplier[]
@@ -62,6 +64,7 @@ model Company {
 }
 
 model Site {
+  counts        Count[]
   transfersFrom Transfer[] @relation("TransferFrom")
   transfersTo   Transfer[] @relation("TransferTo")
   id            String     @id @default(cuid())
@@ -78,10 +81,10 @@ model Site {
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
 
-  company        Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  locations      Location[]
-  userSites      UserSite[]
-  stockMovements StockMovement[]
+  company            Company             @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  locations          Location[]
+  userSites          UserSite[]
+  stockMovements     StockMovement[]
   purchaseOrders     PurchaseOrder[]
   receipts           Receipt[]
   recallDispositions RecallDisposition[]
@@ -109,6 +112,8 @@ model Location {
 }
 
 model User {
+  countsCounted       Count[]    @relation("CountCountedBy")
+  countsDecided       Count[]    @relation("CountDecidedBy")
   transfersDispatched Transfer[] @relation("TransferDispatchedBy")
   transfersReceived   Transfer[] @relation("TransferReceivedBy")
   id                  String     @id @default(cuid())
@@ -124,7 +129,7 @@ model User {
   createdAt           DateTime   @default(now())
   updatedAt           DateTime   @updatedAt
 
-  company        Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  company               Company             @relation(fields: [companyId], references: [id], onDelete: Restrict)
   userSites             UserSite[]
   stockMovements        StockMovement[]
   purchaseOrdersCreated PurchaseOrder[]     @relation("PurchaseOrderCreatedBy")
@@ -182,6 +187,7 @@ model Product {
 }
 
 model ProductVariant {
+  countLines         CountLine[]
   transferLines      TransferLine[]
   id                 String         @id @default(cuid())
   companyId          String
@@ -197,8 +203,8 @@ model ProductVariant {
   createdAt          DateTime       @default(now())
   updatedAt          DateTime       @updatedAt
 
-  company        Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  product        Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  company            Company             @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  product            Product             @relation(fields: [productId], references: [id], onDelete: Restrict)
   batches            Batch[]
   stockMovements     StockMovement[]
   purchaseOrderLines PurchaseOrderLine[]
@@ -222,6 +228,7 @@ enum MovementType {
 }
 
 model Batch {
+  countLines       CountLine[]
   blockedAt        DateTime?
   blockReason      String?
   transferLines    TransferLine[]
@@ -347,16 +354,16 @@ model PurchaseOrderLine {
 }
 
 model Receipt {
-  id               String   @id @default(cuid())
-  companyId        String
-  receiptNo        String
-  purchaseOrderId  String
-  siteId           String
+  id                String   @id @default(cuid())
+  companyId         String
+  receiptNo         String
+  purchaseOrderId   String
+  siteId            String
   supplierInvoiceNo String?
-  notes            String?
-  receivedById     String
-  receivedAt       DateTime @default(now())
-  createdAt        DateTime @default(now())
+  notes             String?
+  receivedById      String
+  receivedAt        DateTime @default(now())
+  createdAt         DateTime @default(now())
 
   company       Company       @relation(fields: [companyId], references: [id], onDelete: Restrict)
   purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
@@ -506,5 +513,68 @@ model RecallDisposition {
 
   @@index([companyId, recallId])
   @@index([companyId, siteId])
+  @@index([companyId, batchId])
+}
+
+enum CountStatus {
+  PENDING_APPROVAL
+  COMPLETED
+  APPROVED
+  REJECTED
+}
+
+enum CountReason {
+  DAMAGED
+  EXPIRED
+  MISCOUNT
+  FOUND
+  SAMPLE
+  OTHER
+}
+
+model Count {
+  id           String      @id @default(cuid())
+  companyId    String
+  countNo      String
+  siteId       String
+  status       CountStatus @default(PENDING_APPROVAL)
+  notes        String?
+  countedById  String
+  decidedById  String?
+  decidedAt    DateTime?
+  decisionNote String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  company   Company     @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  site      Site        @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  countedBy User        @relation("CountCountedBy", fields: [countedById], references: [id], onDelete: Restrict)
+  decidedBy User?       @relation("CountDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+  lines     CountLine[]
+
+  @@unique([companyId, countNo])
+  @@index([companyId, status])
+  @@index([companyId, siteId])
+}
+
+model CountLine {
+  id               String       @id @default(cuid())
+  companyId        String
+  countId          String
+  productVariantId String
+  batchId          String
+  countedQty       Int
+  expectedQty      Int
+  difference       Int
+  reason           CountReason?
+  note             String?
+  createdAt        DateTime     @default(now())
+
+  company        Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  count          Count          @relation(fields: [countId], references: [id], onDelete: Restrict)
+  productVariant ProductVariant @relation(fields: [productVariantId], references: [id], onDelete: Restrict)
+  batch          Batch          @relation(fields: [batchId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, countId])
   @@index([companyId, batchId])
 }

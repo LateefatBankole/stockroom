@@ -20,3 +20,11 @@ Required by LogicVeda BRD v1.0 (Annexure A.4).
 - Receive claims the transfer with a conditional update (DISPATCHED to RECEIVED), so a second or parallel receive is refused.
 - A shortfall needs a reason on the line. More than 2% of the quantity sent also needs a manager's note (BRD rule 5).
 - Batch gets blockedAt and blockReason. A blocked batch cannot be issued or sent. Receiving, returning and adjusting still work (recall request, Meera's answer 3).
+
+## Counts (Lateefat)
+- POST /api/v1/counts takes only counted quantities, so the counter never sees the system figure (R24). The response gives the status, not the figures. Only approvers can read GET /api/v1/counts/:id.
+- The system figure is read when the count is submitted. Approval posts one ADJUSTMENT per differing line for the difference (counted minus system at submit), so sales made in between are kept (R26). If stock has since fallen so far that the adjustment would go below zero, the approval is refused.
+- Approval limits: a store manager up to the larger of 1 unit or 0.5% of the system quantity; more needs a warehouse manager or administrator (rule 6); more than 50 units or Rs 5,000 at batch cost needs an administrator (rule 7). Store managers approve only at their own site. Warehouse managers and administrators approve at any site in the company.
+- Reasons come from the fixed list (damaged, expired, miscount, found, sample, other). Other needs a note (rule 9). One reason is given per approval and applies to every differing line.
+- A count with no difference is COMPLETED, needs no approval and posts nothing.
+- A count covers a chosen set of batches at a site. The ledger has no rack field, so "by rack" means choosing which batches to count.
