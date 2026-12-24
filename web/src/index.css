@@ -299,3 +299,69 @@ tr:last-child td {
   margin: 0;
   font-size: 1.2rem;
 }
+
+.pull-list-pages {
+  display: grid;
+  gap: 20px;
+}
+
+.pull-list-page {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+}
+
+.letterhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 2px solid var(--text);
+}
+
+.recall-banner {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--danger-soft);
+  border: 1px solid #fecdca;
+  margin-bottom: 16px;
+}
+
+@media print {
+  body {
+    background: #fff;
+  }
+
+  .topbar,
+  .no-print {
+    display: none !important;
+  }
+
+  .container {
+    max-width: none;
+    padding: 0;
+  }
+
+  .pull-list-pages {
+    display: block;
+  }
+
+  .pull-list-page {
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .pull-list-page:not(:last-child) {
+    break-after: page;
+    page-break-after: always;
+  }
+}

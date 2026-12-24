@@ -99,3 +99,90 @@ export interface Product {
   isActive: boolean;
   variants: ProductVariant[];
 }
+
+export type RecallStatus = 'ACTIVE' | 'LIFTED';
+
+export interface RecallSummary {
+  id: string;
+  recallNo: string;
+  productId: string;
+  batchNo: string;
+  status: RecallStatus;
+  reason: string;
+  notes: string | null;
+  createdAt: string;
+  liftedAt: string | null;
+  liftReason: string | null;
+  product: {
+    id: string;
+    name: string;
+    baseUnit: string;
+  };
+  createdBy?: {
+    id: string;
+    fullName: string;
+    role: UserRole;
+  };
+  liftedBy?: {
+    id: string;
+    fullName: string;
+    role: UserRole;
+  } | null;
+}
+
+export interface RecallPullListItem {
+  batchId: string;
+  batchNo: string;
+  expiryDate: string;
+  productVariantId: string;
+  sku: string;
+  packLabel: string;
+  unitsPerPack: number;
+  quantityOnHand: number;
+  packsOnHand: number;
+}
+
+export interface RecallPullListShop {
+  siteId: string;
+  siteCode: string;
+  siteName: string;
+  siteType: SiteType;
+  totalUnits: number;
+  items: RecallPullListItem[];
+}
+
+export interface RecallPullListVanLine {
+  transferId: string;
+  transferNo: string;
+  fromSiteId: string;
+  toSiteId: string;
+  driverName: string | null;
+  vehicleNo: string | null;
+  dispatchedAt: string | null;
+  batchId: string;
+  batchNo: string;
+  productVariantId: string;
+  sku: string;
+  quantity: number;
+}
+
+export interface RecallPullList {
+  recall: {
+    id: string;
+    recallNo: string;
+    status: RecallStatus;
+    batchNo: string;
+    reason: string;
+    productId: string;
+    productName: string;
+    baseUnit: string;
+    createdAt: string;
+    liftedAt: string | null;
+    liftReason: string | null;
+  };
+  shops: RecallPullListShop[];
+  van: {
+    totalUnits: number;
+    lines: RecallPullListVanLine[];
+  };
+}
