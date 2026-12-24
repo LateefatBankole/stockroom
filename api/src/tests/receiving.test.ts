@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { MovementType, PurchaseOrderStatus, UserRole } from '@prisma/client';
+import { MovementType, PurchaseOrderStatus, RecallStatus, UserRole } from '@prisma/client';
 
 const mock = vi.hoisted(() => {
   const suppliers: any[] = [];
@@ -9,6 +9,7 @@ const mock = vi.hoisted(() => {
   const receiptLines: any[] = [];
   const batches: any[] = [];
   const movements: any[] = [];
+  const recalls: any[] = [];
   let seq = 1;
   const nextId = (prefix: string) => `${prefix}_${seq++}`;
 
@@ -18,8 +19,9 @@ const mock = vi.hoisted(() => {
     { id: 'site_c2', companyId: 'c2', isActive: true },
   ];
   const variants = [
-    { id: 'var_1', companyId: 'c1', isActive: true, unitsPerPack: 10, defaultCostPerPack: 45 },
-    { id: 'var_c2', companyId: 'c2', isActive: true, unitsPerPack: 1, defaultCostPerPack: 50 },
+    { id: 'var_1', companyId: 'c1', productId: 'prod_1', isActive: true, unitsPerPack: 10, defaultCostPerPack: 45 },
+    { id: 'var_2', companyId: 'c1', productId: 'prod_1', isActive: true, unitsPerPack: 20, defaultCostPerPack: 85 },
+    { id: 'var_c2', companyId: 'c2', productId: 'prod_c2', isActive: true, unitsPerPack: 1, defaultCostPerPack: 50 },
   ];
 
   // Per-key async lock queue to simulate pg_advisory_xact_lock in parallel tests.
@@ -90,12 +92,27 @@ const mock = vi.hoisted(() => {
           const row = {
             id: nextId('batch'),
             blockedAt: null,
+            blockReason: null,
             receivedAt: new Date(),
             createdAt: new Date(),
             ...a.data,
           };
           batches.push(row);
           return row;
+        }),
+      },
+      recall: {
+        findFirst: vi.fn(async (a: any) => {
+          const matches = recalls.filter(
+            (r) =>
+              r.companyId === a.where.companyId &&
+              r.productId === a.where.productId &&
+              r.batchNo === a.where.batchNo &&
+              (!a.where.status || r.status === a.where.status),
+          );
+          if (matches.length === 0) return null;
+          matches.sort((x, y) => y.createdAt.getTime() - x.createdAt.getTime());
+          return matches[0];
         }),
       },
       stockMovement: {
@@ -227,6 +244,7 @@ const mock = vi.hoisted(() => {
       receiptLines.length = 0;
       batches.length = 0;
       movements.length = 0;
+      recalls.length = 0;
       seq = 1;
     },
     suppliers,
@@ -235,6 +253,7 @@ const mock = vi.hoisted(() => {
     receipts,
     batches,
     movements,
+    recalls,
   };
 });
 
@@ -413,5 +432,77 @@ describe('receiving module', () => {
         lines: [{ purchaseOrderLineId: po.lines[0].id, quantityReceived: 1, batchNo: 'B-OLD', expiryDate: '2020-01' }],
       }),
     ).rejects.toThrow('Cannot receive already-expired batch');
+  });
+
+  it('allows receiving into a batch that is already blocked by a recall', async () => {
+    const blockedAt = new Date('2026-12-20T00:00:00Z');
+    mock.batches.push({
+      id: 'batch_blocked',
+      companyId: 'c1',
+      productVariantId: 'var_1',
+      batchNo: 'B-REC-1',
+      expiryDate: new Date('2027-06-30T00:00:00Z'),
+      costPerPack: 45,
+      blockedAt,
+      blockReason: 'Contamination reported',
+      receivedAt: new Date('2026-12-01T00:00:00Z'),
+      createdAt: new Date('2026-12-01T00:00:00Z'),
+    });
+
+    const supplier = await createSupplier('c1', { code: 'SUP-01', name: 'Cipla Distributors' });
+    const po = await createPurchaseOrder(whActor, {
+      supplierId: supplier.id,
+      siteId: 'site_wh',
+      lines: [{ productVariantId: 'var_1', orderedQty: 10 }],
+    });
+
+    const receipt = await receiveAgainstPurchaseOrder(whActor, {
+      purchaseOrderId: po.id,
+      lines: [{ purchaseOrderLineId: po.lines[0].id, quantityReceived: 4, batchNo: 'B-REC-1', expiryDate: '2027-06' }],
+    });
+
+    expect(receipt.lines).toHaveLength(1);
+    expect(receipt.lines[0].batchId).toBe('batch_blocked');
+    expect(mock.movements).toHaveLength(1);
+    expect(mock.movements[0]).toMatchObject({
+      type: MovementType.RECEIPT,
+      batchId: 'batch_blocked',
+      quantity: 40,
+    });
+    expect(mock.batches[0].blockedAt).toEqual(blockedAt);
+    expect(mock.batches[0].blockReason).toBe('Contamination reported');
+  });
+
+  it('marks a newly created batch row as blocked when an active recall exists for that product and batchNo', async () => {
+    mock.recalls.push({
+      id: 'rec_1',
+      companyId: 'c1',
+      productId: 'prod_1',
+      batchNo: 'B-REC-2',
+      status: RecallStatus.ACTIVE,
+      reason: 'CDSCO Class I recall',
+      createdAt: new Date('2026-12-20T00:00:00Z'),
+    });
+
+    const supplier = await createSupplier('c1', { code: 'SUP-01', name: 'Cipla Distributors' });
+    const po = await createPurchaseOrder(whActor, {
+      supplierId: supplier.id,
+      siteId: 'site_wh',
+      lines: [{ productVariantId: 'var_2', orderedQty: 5 }],
+    });
+
+    const receipt = await receiveAgainstPurchaseOrder(whActor, {
+      purchaseOrderId: po.id,
+      lines: [{ purchaseOrderLineId: po.lines[0].id, quantityReceived: 3, batchNo: 'B-REC-2', expiryDate: '2027-08' }],
+    });
+
+    expect(receipt.lines).toHaveLength(1);
+    expect(mock.batches).toHaveLength(1);
+    expect(mock.batches[0].productVariantId).toBe('var_2');
+    expect(mock.batches[0].batchNo).toBe('B-REC-2');
+    expect(mock.batches[0].blockedAt).toBeInstanceOf(Date);
+    expect(mock.batches[0].blockReason).toBe('CDSCO Class I recall');
+    expect(mock.movements).toHaveLength(1);
+    expect(mock.movements[0].quantity).toBe(60);
   });
 });
