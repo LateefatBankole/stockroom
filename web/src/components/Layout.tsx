@@ -1,8 +1,8 @@
-import { Building2, LayoutDashboard, LogOut, Package } from 'lucide-react';
+import { AlertTriangle, Building2, LayoutDashboard, LogOut, Package } from 'lucide-react';
 import React from 'react';
 import { useAuth } from '../context/AuthContext';
 
-export type NavTab = 'overview' | 'items' | 'organisation';
+export type NavTab = 'overview' | 'items' | 'recalls' | 'organisation';
 
 interface LayoutProps {
   activeTab: NavTab;
@@ -54,6 +54,14 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
               >
                 <Package size={18} />
                 Items
+              </button>
+              <button
+                type="button"
+                className={`nav-tab ${activeTab === 'recalls' ? 'active' : ''}`}
+                onClick={() => onTabChange('recalls')}
+              >
+                <AlertTriangle size={18} />
+                Recalls
               </button>
               <button
                 type="button"

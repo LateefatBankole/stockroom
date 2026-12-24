@@ -5,6 +5,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { ItemMasterPage } from './pages/ItemMasterPage';
 import { LoginPage } from './pages/LoginPage';
 import { OrganisationPage } from './pages/OrganisationPage';
+import { RecallsPage } from './pages/RecallsPage';
 
 function AppContent() {
   const { user, loading } = useAuth();
@@ -26,6 +27,7 @@ function AppContent() {
     <Layout activeTab={activeTab} onTabChange={setActiveTab}>
       {activeTab === 'overview' && <DashboardPage onNavigate={setActiveTab} />}
       {activeTab === 'items' && <ItemMasterPage />}
+      {activeTab === 'recalls' && <RecallsPage />}
       {activeTab === 'organisation' && <OrganisationPage />}
     </Layout>
   );
