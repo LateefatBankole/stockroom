@@ -1,4 +1,4 @@
-import { MovementType, PurchaseOrderStatus, UserRole } from '@prisma/client';
+import { MovementType, PurchaseOrderStatus, RecallStatus, UserRole } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../lib/errors';
 import { postMovement } from '../ledger/ledger.service';
@@ -225,7 +225,7 @@ export async function receiveAgainstPurchaseOrder(
         include: {
           lines: {
             include: {
-              productVariant: { select: { unitsPerPack: true } },
+              productVariant: { select: { productId: true, unitsPerPack: true } },
             },
           },
         },
@@ -291,6 +291,17 @@ export async function receiveAgainstPurchaseOrder(
             );
           }
         } else {
+          const activeRecall = await tx.recall.findFirst({
+            where: {
+              companyId: actor.companyId,
+              productId: poLine.productVariant.productId,
+              batchNo: line.batchNo,
+              status: RecallStatus.ACTIVE,
+            },
+            orderBy: { createdAt: 'desc' },
+            select: { reason: true },
+          });
+
           batch = await tx.batch.create({
             data: {
               companyId: actor.companyId,
@@ -298,6 +309,9 @@ export async function receiveAgainstPurchaseOrder(
               batchNo: line.batchNo,
               expiryDate: line.parsedExpiry,
               costPerPack: cost,
+              ...(activeRecall
+                ? { blockedAt: new Date(), blockReason: activeRecall.reason }
+                : {}),
             },
           });
         }
