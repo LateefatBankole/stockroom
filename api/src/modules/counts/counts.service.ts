@@ -77,7 +77,7 @@ async function costInfo(db: any, companyId: string, batchIds: string[]) {
       batchNo: true,
       expiryDate: true,
       costPerPack: true,
-      productVariant: { select: { unitsPerPack: true } },
+      productVariant: { select: { unitsPerPack: true, defaultCostPerPack: true } },
     },
   });
   return new Map<string, { batchNo: string; expiryDate: Date; costPerUnit: number }>(
@@ -88,7 +88,9 @@ async function costInfo(db: any, companyId: string, batchIds: string[]) {
           {
             batchNo: b.batchNo,
             expiryDate: b.expiryDate,
-            costPerUnit: Number(b.costPerPack ?? 0) / Math.max(1, Number(b.productVariant?.unitsPerPack ?? 1)),
+            costPerUnit:
+              Number(b.costPerPack ?? b.productVariant?.defaultCostPerPack ?? 0) /
+              Math.max(1, Number(b.productVariant?.unitsPerPack ?? 1)),
           },
         ] as [string, { batchNo: string; expiryDate: Date; costPerUnit: number }],
     ),
@@ -98,6 +100,7 @@ async function costInfo(db: any, companyId: string, batchIds: string[]) {
 /**
  * Record what was found. Nothing changes in stock here. A difference waits for approval (R25);
  * no difference completes at once. The counter is not shown the system figure (R24).
+ * The system figure is read in the same transaction that saves the count.
  */
 export async function createCount(actor: Actor, input: CreateCountInput) {
   if (!canActAt(actor, input.siteId)) {
@@ -108,43 +111,43 @@ export async function createCount(actor: Actor, input: CreateCountInput) {
     throw new BadRequestError('Each batch can only be counted once in a count');
   }
 
-  const site = await prisma.site.findFirst({
-    where: { id: input.siteId, companyId: actor.companyId, isActive: true },
-    select: { id: true },
-  });
-  if (!site) throw new NotFoundError('Site not found');
-
-  const batches = await prisma.batch.findMany({
-    where: { companyId: actor.companyId, id: { in: batchIds } },
-    select: { id: true, productVariantId: true },
-  });
-  if (batches.length !== batchIds.length) throw new NotFoundError('One or more batches not found');
-  const variantByBatch = new Map<string, string>(
-    batches.map((b) => [b.id, b.productVariantId] as [string, string]),
-  );
-
-  const balances = await prisma.stockMovement.groupBy({
-    by: ['batchId'],
-    where: { companyId: actor.companyId, siteId: input.siteId, batchId: { in: batchIds } },
-    _sum: { quantity: true },
-  });
-  const expected = new Map<string, number>(
-    balances.map((b) => [b.batchId, b._sum.quantity ?? 0] as [string, number]),
-  );
-
-  const rows = input.lines.map((l) => {
-    const systemQty = expected.get(l.batchId) ?? 0;
-    return {
-      batchId: l.batchId,
-      productVariantId: variantByBatch.get(l.batchId)!,
-      countedQty: l.countedQty,
-      expectedQty: systemQty,
-      difference: l.countedQty - systemQty,
-    };
-  });
-  const hasDifference = rows.some((r) => r.difference !== 0);
-
   return prisma.$transaction(async (tx) => {
+    const site = await tx.site.findFirst({
+      where: { id: input.siteId, companyId: actor.companyId, isActive: true },
+      select: { id: true },
+    });
+    if (!site) throw new NotFoundError('Site not found');
+
+    const batches = await tx.batch.findMany({
+      where: { companyId: actor.companyId, id: { in: batchIds } },
+      select: { id: true, productVariantId: true },
+    });
+    if (batches.length !== batchIds.length) throw new NotFoundError('One or more batches not found');
+    const variantByBatch = new Map<string, string>(
+      batches.map((b) => [b.id, b.productVariantId] as [string, string]),
+    );
+
+    const balances = await tx.stockMovement.groupBy({
+      by: ['batchId'],
+      where: { companyId: actor.companyId, siteId: input.siteId, batchId: { in: batchIds } },
+      _sum: { quantity: true },
+    });
+    const expected = new Map<string, number>(
+      balances.map((b) => [b.batchId, b._sum.quantity ?? 0] as [string, number]),
+    );
+
+    const rows = input.lines.map((l) => {
+      const systemQty = expected.get(l.batchId) ?? 0;
+      return {
+        batchId: l.batchId,
+        productVariantId: variantByBatch.get(l.batchId)!,
+        countedQty: l.countedQty,
+        expectedQty: systemQty,
+        difference: l.countedQty - systemQty,
+      };
+    });
+    const hasDifference = rows.some((r) => r.difference !== 0);
+
     const count = await tx.count.create({
       data: {
         companyId: actor.companyId,

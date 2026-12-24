@@ -207,6 +207,21 @@ describe('counts: approving', () => {
     expect(h.post).toHaveBeenCalledTimes(1);
   });
 
+  it('falls back to the variant default cost when a batch has no cost (rule 7)', async () => {
+    h.s.batches.push({
+      id: 'b4',
+      companyId: 'c1',
+      productVariantId: 'v1',
+      batchNo: 'B4',
+      expiryDate: new Date('2027-12-31'),
+      costPerPack: null,
+      productVariant: { unitsPerPack: 10, defaultCostPerPack: 3000 },
+    });
+    h.s.movements.push({ id: 'seed-b4', companyId: 'c1', siteId: 's1', batchId: 'b4', type: 'OPENING', quantity: 100 });
+    const r = await submit([{ batchId: 'b4', countedQty: 80 }]); // -20 units x Rs 300 = Rs 6,000
+    await expect(approveCount(whm, r.id, { reason: 'DAMAGED' })).rejects.toThrow(/only an administrator/);
+  });
+
   it('a store manager can only approve at their own site', async () => {
     const r = await submit([{ batchId: 'b1', countedQty: 99 }]);
     await expect(approveCount(smOther, r.id, { reason: 'MISCOUNT' })).rejects.toThrow(/own site/);
