@@ -7,6 +7,7 @@ import { authRouter } from './modules/auth/auth.routes';
 import { healthRouter } from './modules/health/health.routes';
 import { stockRouter } from './modules/ledger/ledger.routes';
 import { transfersRouter } from './modules/transfers/transfers.routes';
+import { countsRouter } from './modules/counts/counts.routes';
 import { organisationRouter } from './modules/organisation/organisation.routes';
 import { productsRouter } from './modules/products/products.routes';
 import {
@@ -37,6 +38,7 @@ export function createApp() {
   app.use('/api/v1/purchase-orders', purchaseOrdersRouter);
   app.use('/api/v1/receipts', receiptsRouter);
   app.use('/api/v1/transfers', transfersRouter);
+  app.use('/api/v1/counts', countsRouter);
   app.use('/api/v1/recalls', recallsRouter);
 
   app.use((_req, res) => {
