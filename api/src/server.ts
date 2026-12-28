@@ -4,6 +4,7 @@ import { createApp } from './app';
 import { env } from './config/env';
 import { verifyAuthToken } from './lib/jwt';
 import { prisma } from './lib/prisma';
+import { setSocketServer } from './lib/socket';
 
 const app = createApp();
 const server = http.createServer(app);
@@ -14,6 +15,8 @@ export const io = new SocketIOServer(server, {
     credentials: true,
   },
 });
+
+setSocketServer(io);
 
 io.use((socket, next) => {
   const token = socket.handshake.auth?.token as string | undefined;
