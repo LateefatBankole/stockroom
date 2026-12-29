@@ -20,5 +20,5 @@ Estimated 2 to 3 working days for the team, including "after the pull". Replied 
 - Stock loaded from the client file has placeholder batch numbers, so it cannot be matched to a manufacturer's notice until the shops give the real numbers. The client is asking the Chief Pharmacist.
 - The shared test server was down. The recall check on it is set for Tuesday 29 December, 6:00 pm.
 
-## Status at 27 December 2026
+## Status at 29 December 2026
 Built, merged and unit-tested against a mocked database. Not yet shown end to end on a real database or on the shared test server. The client will not use it in the shops until it is shown on the test server. The printable pull list is planned to be ready for the shops on Wednesday 30 December, if Tuesday's check passes.
