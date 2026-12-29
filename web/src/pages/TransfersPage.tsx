@@ -6,8 +6,8 @@ import { Product, Site } from '../types';
 interface TransferLine {
   id: string;
   productVariantId: string;
-  quantitySent: number;
-  quantityReceived: number | null;
+  qtySent: number;
+  qtyReceived: number | null;
 }
 
 interface Transfer {
@@ -73,7 +73,7 @@ export function TransfersPage() {
       setTransfer(created);
       setLookupId(created.id);
       const initial: Record<string, number> = {};
-      for (const l of created.lines ?? []) initial[l.id] = l.quantitySent;
+      for (const l of created.lines ?? []) initial[l.id] = l.qtySent;
       setReceiveQtys(initial);
       setMessage(`Dispatched transfer ${created.transferNo ?? created.id} (ID: ${created.id})`);
     } catch (err) {
@@ -90,7 +90,7 @@ export function TransfersPage() {
       const found = await apiFetch<Transfer>(`/transfers/${encodeURIComponent(lookupId.trim())}`);
       setTransfer(found);
       const initial: Record<string, number> = {};
-      for (const l of found.lines ?? []) initial[l.id] = l.quantitySent;
+      for (const l of found.lines ?? []) initial[l.id] = l.qtySent;
       setReceiveQtys(initial);
     } catch (err) {
       setTransfer(null);
@@ -110,7 +110,7 @@ export function TransfersPage() {
           managerNote: managerNote || undefined,
           lines: transfer.lines.map((l) => ({
             lineId: l.id,
-            quantityReceived: Number(receiveQtys[l.id] ?? l.quantitySent),
+            quantityReceived: Number(receiveQtys[l.id] ?? l.qtySent),
             reason: receiveReasons[l.id] || undefined,
           })),
         }),
@@ -208,13 +208,13 @@ export function TransfersPage() {
               {transfer.lines.map((l) => (
                 <div key={l.id} style={{ padding: 10, border: '1px solid var(--border)', borderRadius: 8, display: 'grid', gap: 6 }}>
                   <div style={{ fontSize: '0.9rem' }}>
-                    Sent: <strong>{l.quantitySent}</strong>
+                    Sent: <strong>{l.qtySent}</strong>
                   </div>
                   <input
                     className="input"
                     type="number"
                     min={0}
-                    value={receiveQtys[l.id] ?? l.quantitySent}
+                    value={receiveQtys[l.id] ?? l.qtySent}
                     onChange={(e) => setReceiveQtys({ ...receiveQtys, [l.id]: Number(e.target.value) })}
                     disabled={transfer.status !== 'DISPATCHED'}
                   />
