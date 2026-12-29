@@ -26,6 +26,8 @@
   - Local: `docker-compose.yml` (PostgreSQL 16 + Redis 7)
   - CI: `.github/workflows/ci.yml` (runs `npm ci`, `db:generate`, `typecheck`, `test`, `build` on PRs/pushes to `main` and `feat/**`)
   - Staging Deployment: `render.yaml` (`stockroom-staging-db`, `stockroom-staging-api`, `stockroom-staging-web`)
+    - Web: `https://stockroom-staging-web-429s.onrender.com`
+    - API: `https://stockroom-staging-api-3nex.onrender.com` (`GET /api/v1/health`)
 
 ---
 
@@ -50,6 +52,10 @@
 - `LoginPage.tsx` — Authenticated session entry
 - `DashboardPage.tsx` — Overview & navigation
 - `ItemMasterPage.tsx` — Products, pack variants, search, and Schedule H management
+- `StockPage.tsx` — Live stock balances & immutable ledger view (with Socket.io real-time updates)
+- `ReceivingPage.tsx` — Suppliers, purchase orders, and receipt posting
+- `TransfersPage.tsx` — Inter-site FEFO dispatch & receiving workflow
+- `CountsPage.tsx` — Blind stock counts & variance approval
 - `RecallsPage.tsx` — Recall creation, lifting, and printable pull list
 - `OrganisationPage.tsx` — Sites, locations, and staff management
 
