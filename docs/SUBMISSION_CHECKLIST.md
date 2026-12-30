@@ -12,8 +12,8 @@
 |---|---|---|---|---|
 | 1 | **Source code link** | [x] | Merged to `main` via PR #15 (`c9aea22`). Typecheck and build pass (`api` + `web`). | **Lateefat** (Repo/PRs) & **All** |
 | 2 | **Live deployment link (Staging)** | [x] | Deployed and live on Render: Web (`https://stockroom-staging-web-429s.onrender.com`) and API (`https://stockroom-staging-api-3nex.onrender.com`). `CORS_ORIGIN`, `VITE_API_BASE`, and `ledger-immutable.sql` verified. | **Nikkita** / **Lateefat** |
-| 3 | **Demo video** | [ ] | Pending: record end-to-end demo on the live staging site following `docs/WALKTHROUGH_SCRIPT.md`. | **Nikkita Anna George** / **Team** |
-| 4 | **Feedback video** | [ ] | Pending: record team/client feedback video after walkthrough. | **Team** |
+| 3 | **Demo video** | [x] | End-to-end demo recorded: https://drive.google.com/file/d/1zAsU11PDjwrLbmm8BGmNgVMZoluuWLP_/view?usp=drivesdk | **Nikkita Anna George** / **Team** |
+| 4 | **Feedback video** | [x] | Team/client feedback recorded: https://drive.google.com/file/d/1AlqP5T13WHPTfWp-DKJCuefkrxwL4wdY/view?usp=drivesdk | **Team** |
 | 5 | **Report** | [x] | Drafted at `docs/PHASE1_REPORT.md`. Review and export/share link as needed for submission. | **Nikkita Anna George** |
 
 ---
