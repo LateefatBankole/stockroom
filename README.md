@@ -2,6 +2,14 @@
 
 Inventory Core for **Greenkettle Pharmacy Group, Nashik** (Satpur Warehouse + 6 retail pharmacies).
 
+## Phase 1 Submission & Live Links
+
+- **Live Web App (Staging):** https://stockroom-staging-web-429s.onrender.com
+- **Live API Health:** https://stockroom-staging-api-3nex.onrender.com/api/v1/health
+- **Demo Video:** https://drive.google.com/file/d/1zAsU11PDjwrLbmm8BGmNgVMZoluuWLP_/view?usp=drivesdk
+- **Feedback Video:** https://drive.google.com/file/d/1AlqP5T13WHPTfWp-DKJCuefkrxwL4wdY/view?usp=drivesdk
+- **Phase 1 Report:** [`docs/PHASE1_REPORT.md`](docs/PHASE1_REPORT.md)
+
 ## Modules Implemented in This Branch (`feat/organisation-item-master`)
 
 - **Organisation Module (`Nikkita Anna George`)**
