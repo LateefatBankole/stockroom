@@ -41,6 +41,8 @@ Use this script for both recording the **Demo Video** and running the **Client W
 3. **Counts:** Submit a blind count as `staff.college@greenkettle.in` (system quantity hidden), then approve as `manager.college@greenkettle.in` (or `admin@greenkettle.in` if above threshold) to post an `ADJUSTMENT` to the immutable ledger.
 
 ### 5. Recalls & Quarantine
+> **Note (Staging):** Step 5 cannot be run on staging—Meera asked us not to run the recall script against staging, and the **Recalls** page has no entry form. Run Steps 1–4 on staging; reference steps below are for local/API verification only.
+
 1. Log in as `pharmacist@greenkettle.in` (assigned to `WH-SATPUR`) and open **Recalls**.
 2. Issue a recall for a batch number; confirm all pack variants of that batch are marked blocked (`blockedAt`) and appear on the printable Pull List (including any in-transit van stock).
 3. Confirm blocked batches cannot be dispatched in a transfer.
