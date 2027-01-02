@@ -20,6 +20,20 @@ const h = vi.hoisted(() => {
     counts: [
       { id: 'k1', companyId: 'cA', countNo: 'CNT-1', siteId: 'sA', status: 'PENDING_APPROVAL', createdAt: new Date(), decisionNote: null },
     ] as any[],
+    recalls: [
+      {
+        id: 'r1',
+        companyId: 'cA',
+        recallNo: 'REC-1',
+        productId: 'p1',
+        batchNo: 'B1',
+        status: 'ACTIVE',
+        reason: 'Contamination',
+        createdAt: new Date(),
+        liftedAt: null,
+        liftReason: null,
+      },
+    ] as any[],
   };
   const same = (rows: any[], where: any) =>
     rows.find((r) => r.id === where.id && r.companyId === where.companyId) ?? null;
@@ -93,6 +107,7 @@ import {
   receiptsRouter,
   suppliersRouter,
 } from '../modules/receiving/receiving.routes';
+import { recallsRouter } from '../modules/recall/recall.routes';
 import { errorHandler } from '../middleware/errorHandler';
 
 const app = express();
@@ -103,6 +118,7 @@ app.use('/api/v1/counts', countsRouter);
 app.use('/api/v1/suppliers', suppliersRouter);
 app.use('/api/v1/purchase-orders', purchaseOrdersRouter);
 app.use('/api/v1/receipts', receiptsRouter);
+app.use('/api/v1/recalls', recallsRouter);
 app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
 app.use(errorHandler);
 
@@ -124,6 +140,8 @@ describe('tenant isolation: a user of one company cannot reach another company\'
     expect((await request(app).get('/api/v1/purchase-orders').set(as('a-admin'))).body).toHaveLength(1);
     expect((await request(app).get('/api/v1/suppliers').set(as('a-admin'))).body).toHaveLength(1);
     expect((await request(app).get('/api/v1/counts').set(as('a-admin'))).body).toHaveLength(1);
+    expect((await request(app).get('/api/v1/recalls').set(as('a-admin'))).body).toHaveLength(1);
+    expect((await request(app).get('/api/v1/recalls/r1/pull-list').set(as('a-admin'))).status).toBe(200);
   });
 
   describe('stock', () => {
@@ -210,6 +228,37 @@ describe('tenant isolation: a user of one company cannot reach another company\'
         .set(as('b-admin'));
       notFound(res);
       expect(res.body.error).toMatch(/purchase order/i);
+    });
+  });
+
+  describe('recalls', () => {
+    it('company B does not see company A\'s recalls', async () => {
+      const res = await request(app).get('/api/v1/recalls').set(as('b-admin'));
+      expect(res.status).toBe(200);
+      expect(res.body).toHaveLength(0);
+    });
+
+    it('company B cannot read company A\'s recall pull list', async () => {
+      notFound(await request(app).get('/api/v1/recalls/r1/pull-list').set(as('b-admin')));
+    });
+
+    it('company B cannot enter a recall for company A\'s product', async () => {
+      notFound(
+        await request(app)
+          .post('/api/v1/recalls')
+          .send({ productId: 'p1', batchNo: 'B1', reason: 'Contamination' })
+          .set(as('b-admin')),
+      );
+    });
+
+    it('company B cannot lift company A\'s recall', async () => {
+      notFound(
+        await request(app)
+          .post('/api/v1/recalls/r1/lift')
+          .send({ reason: 'False alarm' })
+          .set(as('b-admin')),
+      );
+      expect(h.data.recalls[0].status).toBe('ACTIVE');
     });
   });
 

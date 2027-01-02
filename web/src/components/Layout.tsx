@@ -1,8 +1,26 @@
-import { AlertTriangle, Building2, LayoutDashboard, LogOut, Package } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowRightLeft,
+  Boxes,
+  Building2,
+  ClipboardCheck,
+  ClipboardList,
+  LayoutDashboard,
+  LogOut,
+  Package,
+} from 'lucide-react';
 import React from 'react';
 import { useAuth } from '../context/AuthContext';
 
-export type NavTab = 'overview' | 'items' | 'recalls' | 'organisation';
+export type NavTab =
+  | 'overview'
+  | 'items'
+  | 'stock'
+  | 'receiving'
+  | 'transfers'
+  | 'counts'
+  | 'recalls'
+  | 'organisation';
 
 interface LayoutProps {
   activeTab: NavTab;
@@ -54,6 +72,38 @@ export function Layout({ activeTab, onTabChange, children }: LayoutProps) {
               >
                 <Package size={18} />
                 Items
+              </button>
+              <button
+                type="button"
+                className={`nav-tab ${activeTab === 'stock' ? 'active' : ''}`}
+                onClick={() => onTabChange('stock')}
+              >
+                <Boxes size={18} />
+                Stock
+              </button>
+              <button
+                type="button"
+                className={`nav-tab ${activeTab === 'receiving' ? 'active' : ''}`}
+                onClick={() => onTabChange('receiving')}
+              >
+                <ClipboardCheck size={18} />
+                Receiving
+              </button>
+              <button
+                type="button"
+                className={`nav-tab ${activeTab === 'transfers' ? 'active' : ''}`}
+                onClick={() => onTabChange('transfers')}
+              >
+                <ArrowRightLeft size={18} />
+                Transfers
+              </button>
+              <button
+                type="button"
+                className={`nav-tab ${activeTab === 'counts' ? 'active' : ''}`}
+                onClick={() => onTabChange('counts')}
+              >
+                <ClipboardList size={18} />
+                Counts
               </button>
               <button
                 type="button"

@@ -1,5 +1,6 @@
 import { MovementType, Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
+import { emitStockUpdated } from '../../lib/socket';
 import { BadRequestError, ConflictError, NotFoundError } from '../../lib/errors';
 
 export interface PostMovementInput {
@@ -102,7 +103,7 @@ export async function postMovement(
         });
       }
 
-      return tx.stockMovement.create({
+      const movement = await tx.stockMovement.create({
         data: {
           companyId: input.companyId,
           siteId: input.siteId,
@@ -117,6 +118,14 @@ export async function postMovement(
           actorId: input.actorId,
         },
       });
+      emitStockUpdated(input.companyId, {
+        siteId: input.siteId,
+        productVariantId: batch.productVariantId,
+        batchId: input.batchId,
+        type: input.type,
+        quantity: input.quantity,
+      });
+      return movement;
   };
 
   // Inside a caller's transaction (transfers), or in one of its own.
